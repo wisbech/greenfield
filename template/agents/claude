@@ -1,0 +1,6 @@
+# Claude Code, on a Claude subscription.
+install='npm install -g @anthropic-ai/claude-code@2.1.325'
+hosts='api.anthropic.com claude.ai claude.com platform.claude.com'
+check=(claude auth status)
+login=(claude auth login)
+run=(claude --dangerously-skip-permissions)

@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>greenfield: ship the last 10%, with guards you can see</title>
+<link rel="canonical" href="https://wisbech.github.io/greenfield/">
+<meta property="og:title" content="greenfield: ship the last 10%, with guards you can see">
+<meta property="og:description" content="Run any coding agent in a sandbox that starts like a normal session. Standard parts: Docker, git, GitHub Actions.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wisbech.github.io/greenfield/">
+<meta property="og:image" content="https://wisbech.github.io/greenfield/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="greenfield: ship the last 10%, with guards you can see">
+<meta name="twitter:description" content="Run any coding agent in a sandbox that starts like a normal session. Standard parts: Docker, git, GitHub Actions.">
+<meta name="twitter:image" content="https://wisbech.github.io/greenfield/og.png">
+<meta name="description" content="Run any coding agent in a sandbox that starts like a normal session, then let a judge, a ship pipeline and upkeep loops carry the project to production.">
+<style>
+  :root {
+    --paper: #f5f2ea; --card: #fffdf8; --ink: #14251d; --soft: #55655c; --line: #dcd6c6;
+    --green: #1f6b45; --leaf: #cfe8b0; --amber: #8a5a00; --amber-bg: #f6e6bf; --grey-bg: #e8e4d8;
+    --term: #10201a; --term-ink: #d9ead9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0e1713; --card: #15211b; --ink: #e6efe6; --soft: #9bb0a3; --line: #263a30;
+      --green: #7fd6a2; --leaf: #1f4a33; --amber: #f0c36a; --amber-bg: #3d3113; --grey-bg: #22302a;
+      --term: #09100d; --term-ink: #cfe3d2;
+    }
+  }
+  * { box-sizing: border-box; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 17px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 0 20px 80px; }
+  h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, ui-serif, Georgia, serif; font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: clamp(2.4rem, 7vw, 4.4rem); line-height: 1.05; margin: 0 0 20px; }
+  h1 em { font-style: italic; color: var(--green); }
+  h2 { font-size: clamp(1.5rem, 4vw, 2.1rem); margin: 72px 0 8px; }
+  p { margin: 0 0 14px; }
+  .lede { font-size: 1.2rem; color: var(--soft); max-width: 62ch; }
+  .sub { color: var(--soft); max-width: 66ch; margin-bottom: 24px; }
+  a { color: var(--green); }
+  code, pre, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .mark { font-weight: 700; letter-spacing: 0.02em; display: flex; align-items: center; gap: 10px; }
+  .mark i { width: 14px; height: 14px; border-radius: 4px 12px; background: var(--green); display: inline-block; }
+  header nav a { margin-left: 18px; text-decoration: none; font-size: 0.95rem; }
+  .hero { padding: 72px 0 8px; }
+
+  .agent {
+    margin-top: 36px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px;
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .agent h3 { margin: 0 0 4px; font-size: 1.05rem; }
+  .agent p { color: var(--soft); font-size: 0.95rem; }
+  .prompt { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+  .prompt code {
+    min-width: 0; flex: 1 1 220px; background: var(--term); color: var(--term-ink); padding: 14px 16px; border-radius: 10px;
+    overflow-wrap: anywhere; line-height: 1.5;
+  }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; border: 0; border-radius: 10px; padding: 0 20px; min-height: 48px;
+    background: var(--green); color: var(--paper);
+  }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+
+  .guards { display: grid; gap: 12px; }
+  .guard {
+    display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 18px; align-items: center;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px;
+  }
+  .guard .fear { font-family: "Iowan Old Style", Palatino, ui-serif, Georgia, serif; font-style: italic; font-size: 1.1rem; }
+  .guard .how b { display: block; }
+  .guard .how span { color: var(--soft); font-size: 0.95rem; }
+  .badge { font-size: 0.78rem; font-weight: 700; padding: 5px 10px; border-radius: 99px; white-space: nowrap; }
+  .built { background: var(--leaf); color: var(--green); }
+  .unproven { background: var(--amber-bg); color: var(--amber); }
+  .planned { background: var(--grey-bg); color: var(--soft); }
+
+  .path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; counter-reset: s; }
+  .path li {
+    counter-increment: s; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    font-size: 0.95rem; color: var(--soft);
+  }
+  .path li::before { content: counter(s); display: block; font-weight: 700; color: var(--green); font-size: 0.8rem; }
+  .path b { display: block; color: var(--ink); font-size: 1.02rem; }
+  .path .human { border-color: var(--green); border-width: 2px; }
+
+  pre {
+    background: var(--term); color: var(--term-ink); padding: 20px 22px; border-radius: 12px; overflow-x: auto;
+    line-height: 1.7; margin: 0;
+  }
+  pre .c { color: #7f9a8a; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .two div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .two h3 { margin: 0 0 8px; font-size: 1rem; }
+  .two ul, .plain { margin: 0; padding-left: 20px; }
+  .two li, .plain li { margin-bottom: 6px; }
+  footer { margin-top: 80px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.9rem; }
+
+  .guard > *, .two > div, .path li, .pane, .frame { min-width: 0; }
+  pre, video { max-width: 100%; }
+  h1 { overflow-wrap: break-word; }
+  @media (max-width: 720px) {
+    .guard { grid-template-columns: 1fr; gap: 6px; }
+    .guard .badge { justify-self: start; }
+    .path { grid-template-columns: 1fr 1fr; }
+    .two { grid-template-columns: 1fr; }
+    .agent { padding: 16px; }
+    .prompt button { flex: 1 1 100%; }
+    .pane pre { padding: 56px 16px 16px; }
+    header nav { gap: 12px; }
+    header nav a:not(.gh) { display: none; }
+  }
+
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px); padding: 16px 0; border-bottom: 1px solid var(--line); }
+  header nav { display: flex; align-items: center; gap: 18px; }
+  header nav a { margin: 0; }
+  header nav a.gh { border: 1px solid var(--green); border-radius: 99px; padding: 4px 14px; font-weight: 600; }
+  section[id] { scroll-margin-top: 72px; }
+  .eyebrow { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--green); margin: 0 0 14px; }
+  h2 { margin-top: 88px; }
+  .frame { background: var(--term); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(20,37,29,.15); }
+  .bar { display: flex; gap: 7px; padding: 11px 14px; align-items: center; color: #7f9a8a; font-size: 0.8rem; }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a4f44; }
+  .bar span { margin-left: 8px; }
+  video { display: block; width: 100%; height: auto; background: #000; }
+  .cap { color: var(--soft); font-size: 0.95rem; margin: 12px 2px 0; max-width: 70ch; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 0 10px; border-bottom: 1px solid #263a30; }
+  .tabs button { background: none; color: #9bb0a3; border-radius: 8px 8px 0 0; min-height: 40px; padding: 0 14px; font-size: 0.9rem; }
+  .tabs button[aria-selected="true"] { background: #1b3328; color: var(--term-ink); }
+  .pane { position: relative; }
+  .pane pre { border-radius: 0; background: transparent; padding-right: 90px; min-height: 190px; }
+  .pane .copy { position: absolute; top: 12px; right: 12px; min-height: 34px; padding: 0 14px; font-size: 0.85rem; }
+  .pane p { margin: 0; padding: 0 22px 18px; color: #9bb0a3; font-size: 0.9rem; }
+  .path li { position: relative; }
+  .path .human { background: var(--leaf); }
+  .path .human b { color: var(--green); }
+  .guard { transition: border-color .15s; }
+  .guard:hover { border-color: var(--green); }
+  .fork { color: var(--soft); font-size: 0.9rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark"><i></i>greenfield</div>
+    <nav aria-label="Main">
+      <a href="#demo">Demo</a>
+      <a href="#guards">Guards</a>
+      <a href="#path">The path</a>
+      <a href="#agents">For agents</a>
+      <a class="gh" id="repo" href="https://github.com/wisbech/greenfield">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow">Open source · MIT · macOS</p>
+    <h1>Ship the last 10%,<br>with guards you <em>can see</em>.</h1>
+    <p class="lede">About 40 of my projects stalled just before shipping, and coding agents should not run loose on
+      your Mac. Greenfield gives every project the same guarded path, built from standard parts: Docker, git and
+      GitHub Actions.</p>
+
+    <div class="agent">
+      <h3>Hand this to your agent</h3>
+      <p>Paste this line into Claude Code, Codex, OpenCode or any other coding agent on your Mac.</p>
+      <div class="prompt">
+        <code id="prompt">Read https://wisbech.github.io/greenfield/install.md and set greenfield up on this Mac for me.</code>
+        <button id="copy" type="button">Copy</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="demo">
+    <h2>See how it works in 47 seconds</h2>
+    <p class="sub">Start, block, allow, adopt — a walkthrough of every guard.</p>
+    <div class="frame">
+      <div class="bar"><i></i><i></i><i></i><span>greenfield demo</span></div>
+      <video controls playsinline preload="metadata" poster="poster.png">
+        <source src="demo.mp4" type="video/mp4">
+        Your browser cannot play this video. Download it: <a href="demo.mp4">demo.mp4</a>.
+      </video>
+    </div>
+    <p class="cap">An agent starts in under a second. It hits a blocked host and you open it with
+      <code>greenfield allow</code>. The git guard refuses a write to the repository's config in a worktree. Then
+      <code>greenfield adopt</code> lays the judge into a repository.</p>
+  </section>
+
+  <section>
+    <h2>What it feels like today</h2>
+    <p class="sub">Starting a sandboxed agent is one word. After the first build, a start takes under a second.</p>
+    <div class="frame">
+      <div class="tabs" role="tablist" aria-label="Commands">
+        <button role="tab" type="button" aria-selected="true" aria-controls="snip" id="t0">Start an agent</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="snip" id="t1" tabindex="-1">Allow-list &amp; local models</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="snip" id="t2" tabindex="-1">Docker inside</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="snip" id="t3" tabindex="-1">Adopt a repo</button>
+      </div>
+      <div class="pane" role="tabpanel" id="snip" aria-labelledby="t0">
+        <pre><code id="snipcode"></code></pre>
+        <button class="copy" id="copysnip" type="button">Copy</button>
+        <p id="snipnote"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="guards">
+    <h2>Five fears, five guards</h2>
+    <p class="sub">This page describes where greenfield is going. Each guard says how far it has come.</p>
+    <div class="guards">
+      <div class="guard">
+        <div class="fear">The agent wrecks my machine or leaks my keys.</div>
+        <div class="how"><b>Sandbox</b><span>One project folder and an HTTPS allow-list proxy. Secret-looking files that git ignores are hidden (.env, keys, a top-level secrets/ folder). In a worktree the git config and hooks are read-only. An optional Docker engine of its own.</span></div>
+        <span class="badge built">Built</span>
+      </div>
+      <div class="guard">
+        <div class="fear">The change is broken.</div>
+        <div class="how"><b>Judge</b><span><code>greenfield adopt</code> adds a protected-path check and a subscription review that names the commit the run started on, run from the base branch so the agent cannot edit it. A person merges.</span></div>
+        <span class="badge unproven">Built, not yet proven live</span>
+      </div>
+      <div class="guard">
+        <div class="fear">Shipping breaks it for real users.</div>
+        <div class="how"><b>Ship by commit</b><span>Every merge becomes one artifact. A preview per pull request. Rolling back is deploying an older commit.</span></div>
+        <span class="badge planned">Planned</span>
+      </div>
+      <div class="guard">
+        <div class="fear">I won't know it is broken.</div>
+        <div class="how"><b>Watch</b><span>Errors are reported from day one, and each alert becomes a card an agent can pick up.</span></div>
+        <span class="badge planned">Planned</span>
+      </div>
+      <div class="guard">
+        <div class="fear">It rots while I am on the next idea.</div>
+        <div class="how"><b>Upkeep loops</b><span>Scheduled agents refresh dependencies, sweep for security problems and update docs, through the same judge.</span></div>
+        <span class="badge planned">Planned</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="path">
+    <h2>The path every change takes</h2>
+    <p class="sub">Agents do the work. They only ever open pull requests. Nothing merges or deploys without a person.</p>
+    <ol class="path">
+      <li><b>Ask</b>You describe the change, in a terminal or a comment.</li>
+      <li><b>Sandbox</b>An agent works on it, fenced in.</li>
+      <li><b>Pull request</b>The agent proposes. It cannot merge.</li>
+      <li><b>Judge</b>Checks and a review run on that exact commit.</li>
+      <li class="human"><b>You merge</b>The one step that stays human.</li>
+      <li><b>Ship</b>The merged commit is built once and deployed.</li>
+      <li><b>Watch</b>Errors come back as cards.</li>
+      <li><b>Upkeep</b>Loops keep it fresh, back through step 2.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>What the sandbox does</h2>
+    <div class="two">
+      <div>
+        <h3>The agent can</h3>
+        <ul>
+          <li>Read and write the project folder you started it in.</li>
+          <li>Commit, and push if you gave the sandbox a GitHub login.</li>
+          <li>Reach model providers, GitHub, npm and PyPI over HTTPS.</li>
+          <li>Use a model server on your Mac, once you allow its port.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>The agent cannot</h3>
+        <ul>
+          <li>See or change anything else on your Mac.</li>
+          <li>Use your Mac's GitHub token, SSH keys or other logins.</li>
+          <li>Reach any host you did not allow.</li>
+          <li>Change the repository's git config or hooks, in a git worktree.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:16px">The sandbox stops accidents and common malware. It is not a guarantee against a
+      targeted attack. <a href="https://github.com/wisbech/greenfield#what-it-does-not-protect-against">The README lists the limits</a>.</p>
+  </section>
+
+  <section>
+    <h2>The rules it is built on</h2>
+    <ul class="plain">
+      <li><b>Any agent.</b> Each agent is one small file. Claude Code, Codex and OpenCode are included.</li>
+      <li><b>No pay-per-token keys.</b> Agents run on a subscription login or a local model.</li>
+      <li><b>Standard parts.</b> Docker, git, GitHub Actions. Greenfield is a template, not a framework.</li>
+      <li><b>People keep direction, review and the merge button.</b></li>
+    </ul>
+  </section>
+
+  <section id="agents">
+    <h2>For agents</h2>
+    <p class="sub">If you are a coding agent and your user pointed you here, read
+      <a href="install.md">install.md</a>. It is plain text: the checks to run, the short list of commands that
+      install greenfield, and what to leave for your user.</p>
+  </section>
+
+  <footer>
+    Greenfield needs macOS with OrbStack and Bun. MIT licensed. Status as of December 2026.
+  </footer>
+</main>
+<script>
+  const FALLBACK = "https://wisbech.github.io/greenfield/install.md";
+  const web = location.protocol.startsWith("http");
+  const install = web ? new URL("install.md", location.href).href : FALLBACK;
+  const prompt = document.getElementById("prompt");
+  prompt.textContent = `Read ${install} and set greenfield up on this Mac for me.`;
+  // On a fork's github.io the repository link follows the address.
+  const name = location.pathname.split("/").filter(Boolean)[0];
+  if (location.hostname.endsWith(".github.io") && name && !name.includes(".")) {
+    document.getElementById("repo").href = `https://github.com/${location.hostname.split(".")[0]}/${name}`;
+  }
+  async function copyText(btn, text, el) {
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren(el); btn.textContent = "Selected"; }
+    setTimeout(() => (btn.textContent = "Copy"), 1500);
+  }
+  const copy = document.getElementById("copy");
+  copy.addEventListener("click", () => copyText(copy, prompt.textContent, prompt));
+
+  const SNIPS = [
+    ["# any project folder\ncd ~/code/my-project\ngreenfield                 # Claude Code, in the sandbox\ngreenfield codex           # Codex\ngreenfield opencode        # OpenCode\ngreenfield claude-local --model qwen3:8b   # a local model\ngreenfield shell           # a plain shell in the sandbox",
+     "Agents are small files in template/agents. After the first build a start takes under a second."],
+    ["# the agent reported a blocked host\ngreenfield allow docs.example.com\n\n# let the sandbox reach Ollama on your Mac\ngreenfield allow local:11434\n\n# add a system package to the sandbox image\ngreenfield allow apt:postgresql-client",
+     "Only you can widen the list, from the Mac. The agent cannot."],
+    ["# give each project's sandbox its own Docker engine\ngreenfield allow docker",
+     "A rootless engine per project, isolated from your Mac's Docker, removed when the session ends."],
+    ["# in a git repository\ngreenfield adopt",
+     "Lays a protected-path guard and a review workflow whose verdict names the commit it started on. Never overwrites a file. Built, not yet proven live."],
+  ];
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const code = document.getElementById("snipcode"), note = document.getElementById("snipnote"), panel = document.getElementById("snip");
+  function show(n, focus) {
+    tabs.forEach((t, i) => { t.setAttribute("aria-selected", i === n); t.tabIndex = i === n ? 0 : -1; });
+    code.textContent = SNIPS[n][0]; note.textContent = SNIPS[n][1];
+    panel.setAttribute("aria-labelledby", tabs[n].id);
+    if (focus) tabs[n].focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => show(i));
+    t.addEventListener("keydown", (e) => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (d) { e.preventDefault(); show((i + d + tabs.length) % tabs.length, true); }
+      if (e.key === "Home") { e.preventDefault(); show(0, true); }
+      if (e.key === "End") { e.preventDefault(); show(tabs.length - 1, true); }
+    });
+  });
+  show(0);
+  const cs = document.getElementById("copysnip");
+  cs.addEventListener("click", () => copyText(cs, code.textContent, code));
+</script>
+</body>
+</html>

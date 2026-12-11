@@ -1,0 +1,6 @@
+# Codex, on a ChatGPT plan.
+install='npm install -g @openai/codex@0.169.0'
+hosts='auth.openai.com chatgpt.com api.openai.com'
+check=(codex login status)
+login=(codex login --device-auth)
+run=(codex)

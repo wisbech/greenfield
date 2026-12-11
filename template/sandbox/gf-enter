@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Runs inside the sandbox on every start: link the rules, open local ports, do the agent's first login, exec it.
+set -euo pipefail
+agent="${1:-claude}"
+shift || true
+
+# Fail closed: every guard must really be read-only and every hidden file really hidden. A file mount can attach
+# to a stale file and come up writable, so check before the agent starts. The command retries on exit code 97.
+while IFS= read -r g; do
+  [ -n "$g" ] || continue
+  if [ -d "$g" ]; then
+    if ( : > "$g/.gf-probe" ) 2>/dev/null; then
+      rm -f "$g/.gf-probe"
+      echo "greenfield: guard $g is writable" >&2
+      exit 97
+    fi
+  elif ( : >> "$g" ) 2>/dev/null; then
+    echo "greenfield: guard $g is writable" >&2
+    exit 97
+  fi
+done <<< "${GF_GUARDS:-}"
+while IFS= read -r h; do
+  [ -z "$h" ] || [ -c "$h" ] || { echo "greenfield: $h is not hidden" >&2; exit 97; }
+done <<< "${GF_HIDDEN:-}"
+
+mkdir -p "$HOME/.codex" "$HOME/.config/opencode"
+ln -sf /etc/greenfield/AGENTS.md "$HOME/.codex/AGENTS.md"
+ln -sf /etc/greenfield/AGENTS.md "$HOME/.config/opencode/AGENTS.md"
+[ -f "$HOME/.codex/config.toml" ] || cp /etc/greenfield/codex-config.toml "$HOME/.codex/config.toml"
+
+# The owner allowed Docker: this project has its own engine container. Point the Docker client at it.
+if [[ "${GF_DOCKER:-}" =~ ^gf-docker-[0-9a-f]{12}$ ]]; then
+  export DOCKER_HOST="tcp://$GF_DOCKER:2375"
+  export NO_PROXY="${NO_PROXY:-},$GF_DOCKER" no_proxy="${no_proxy:-},$GF_DOCKER"
+  mkdir -p "$HOME/.docker"
+  [ -f "$HOME/.docker/config.json" ] || cp /etc/greenfield/docker-config.json "$HOME/.docker/config.json"
+fi
+
+# Each file in /etc/greenfield/agents describes one agent: run, and optionally check and login.
+check=(true)
+login=(true)
+run=()
+manifest="/etc/greenfield/agents/$agent"
+if [ "$agent" = shell ]; then
+  run=(bash)
+elif [[ "$agent" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ -f "$manifest" ]; then
+  # shellcheck source=/dev/null
+  . "$manifest"
+else
+  echo "greenfield: unknown agent '$agent'. Known: $(ls /etc/greenfield/agents | tr '\n' ' ')shell" >&2
+  exit 2
+fi
+[ "${#run[@]}" -gt 0 ] || { echo "greenfield: agent '$agent' has no run line" >&2; exit 2; }
+
+# A port the owner allowed with "greenfield allow local:<port>" appears here as localhost:<port>.
+for port in ${GF_LOCAL_PORTS:-}; do
+  [[ "$port" =~ ^[0-9]+$ ]] || continue
+  # setsid: Ctrl-C at the prompt must not reach the forwarder.
+  setsid socat "TCP-LISTEN:$port,bind=127.0.0.1,fork,reuseaddr" "TCP:gf-proxy:$port" </dev/null >/dev/null 2>&1 &
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && break
+    sleep 0.05
+  done
+done
+
+if [ -t 0 ]; then
+  "${check[@]}" >/dev/null 2>&1 || "${login[@]}"
+fi
+exec "${run[@]}" "$@"

@@ -1,0 +1,4 @@
+# Paths the agent may not change in a pull request, one per line.
+# An entry ending in / protects everything below that folder; any other entry protects exactly that path.
+# Blank lines and lines starting with # are ignored. No globs.
+.github/

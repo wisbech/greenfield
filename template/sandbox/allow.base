@@ -1,0 +1,13 @@
+# Hosts every greenfield sandbox may reach (HTTPS only). One per line. ".host" also allows subdomains.
+# Each agent's own hosts come from its file in template/agents and are added when the image is built.
+# GitHub
+github.com
+api.github.com
+codeload.github.com
+objects.githubusercontent.com
+raw.githubusercontent.com
+release-assets.githubusercontent.com
+# Package registries
+registry.npmjs.org
+pypi.org
+files.pythonhosted.org

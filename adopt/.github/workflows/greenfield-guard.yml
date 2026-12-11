@@ -1,0 +1,22 @@
+name: greenfield guard
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      # no ref: this checks out the base branch, so the guard and its list cannot be changed by the pull request
+      - uses: actions/checkout@v7
+      - env:
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "::notice::greenfield guard checked commit $SHA"
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' | node .github/greenfield/guard.mjs .github/greenfield/protected

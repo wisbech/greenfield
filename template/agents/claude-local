@@ -1,0 +1,3 @@
+# Claude Code against a model server on localhost:11434 that speaks the Anthropic API, such as Ollama.
+# First, on the Mac: greenfield allow local:11434
+run=(env ANTHROPIC_BASE_URL=http://localhost:11434 ANTHROPIC_AUTH_TOKEN=local claude --dangerously-skip-permissions)

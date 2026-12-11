@@ -1,0 +1,8 @@
+{
+  "name": "greenfield",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "greenfield": "bin/greenfield.ts" },
+  "scripts": { "test": "bun test ./tests", "smoke": "scripts/smoke.sh" }
+}

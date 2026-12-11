@@ -1,0 +1,4 @@
+# OpenCode. Connect a provider inside it, or point its config at a model server on localhost.
+install='npm install -g opencode-ai@1.19.5'
+hosts='models.dev .opencode.ai'
+run=(opencode)
