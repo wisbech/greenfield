@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  ENGINE_PROBE, aptPackages, deniedHosts, dockerAllowed, engineArgv, engineName, engineSig, gitMounts, imageTag, projectNetwork, proxyArgv,
+  ENGINE_PROBE, aptPackages, deniedHosts, dockerAllowed, engineArgv, engineName, engineSig, gitMounts, hostIds, imageTag, projectNetwork, proxyArgv,
   refuse, runArgv, secretPaths, validEntry, validHost, withSig,
 } from "../src/plan.ts";
 
@@ -183,6 +183,15 @@ test("proxyArgv, exactly", () => {
     "--entrypoint", "node",
     "greenfield-agent:abc123abc123", "/opt/greenfield/proxy.mjs",
   ]);
+  expect(proxyArgv("greenfield-agent:abc123abc123", "/home/me/.config/greenfield", true)).toContain("host.docker.internal:host-gateway");
+});
+
+test("hostIds maps non-root Linux UID/GID only", () => {
+  expect(hostIds("linux", 1000, 1000)).toEqual({ uid: 1000, gid: 1000 });
+  expect(hostIds("linux", 1001, 100)).toEqual({ uid: 1001, gid: 100 });
+  expect(hostIds("darwin", 501, 20)).toBeNull();
+  expect(hostIds("linux", 0, 0)).toBeNull();
+  expect(hostIds("linux", undefined, 1000)).toBeNull();
 });
 
 test("imageTag depends on file content, not on order", () => {

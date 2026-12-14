@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { adopt } from "./adopt.ts";
 import {
   ENGINE_IMAGE, NETWORK, PROXY, type Git, aptPackages, deniedHosts, dockerAllowed, engineArgv, engineName, engineSig, gitMounts,
-  imageTag, projectNetwork, proxyArgv, refuse, runArgv, secretPaths, validEntry, withSig,
+  hostIds, imageTag, projectNetwork, proxyArgv, refuse, runArgv, secretPaths, validEntry, withSig,
   ENGINE_PROBE,
 } from "./plan.ts";
 
@@ -27,7 +27,7 @@ const USAGE = `Usage: greenfield [agent] [arguments for the agent]
 Starts a coding agent in a sandbox, in the current project folder.
 ${agentLine()}
 'greenfield allow <host>' lets every sandbox reach one more host over HTTPS.
-'greenfield allow local:<port>' lets every sandbox reach that port on this Mac, as localhost:<port>.
+'greenfield allow local:<port>' lets every sandbox reach that port on this machine, as localhost:<port>.
 'greenfield allow apt:<package>' adds a system package to the sandbox image.
 'greenfield allow docker' gives each project's sandbox its own Docker engine.
 'greenfield adopt [dir]' copies a protected-path check and a review workflow into a git repository, never overwriting a file.
@@ -46,7 +46,7 @@ function quiet(argv: string[], timeoutMs = 20000): { code: number; out: string }
   }
 }
 
-// Keeps the bridge gateway (the OrbStack machine) from answering on the internal networks.
+// Keeps the bridge gateway (the Docker host/VM) from answering on the internal networks. Requires Docker Engine 28+.
 const ISOLATED = ["-o", "com.docker.network.bridge.gateway_mode_ipv4=isolated", "-o", "com.docker.network.bridge.gateway_mode_ipv6=isolated"];
 
 // Containers on a project network other than the proxy and the engine: the sessions using it.
@@ -77,7 +77,7 @@ function templateFiles(): { path: string; content: string }[] {
 
 function allow(host: string | undefined): number {
   if (process.env.GREENFIELD_SANDBOX) {
-    say("run this on the Mac, outside the sandbox.");
+    say("run this on the host, outside the sandbox.");
     return 2;
   }
   if (host === undefined) {
@@ -98,7 +98,7 @@ function allow(host: string | undefined): number {
   process.stdout.write("allowed " + h + "\n");
   if (h === "docker") say("new sandbox sessions get their own Docker engine. The image is rebuilt on the next start.");
   if (h.startsWith("apt:")) say("the sandbox image is rebuilt with it on the next start.");
-  if (h.startsWith("local:")) say(`new sandbox sessions see the Mac's port ${h.slice(6)} as localhost:${h.slice(6)}.`);
+  if (h.startsWith("local:")) say(`new sandbox sessions see the host's port ${h.slice(6)} as localhost:${h.slice(6)}.`);
   return 0;
 }
 
@@ -170,7 +170,7 @@ export async function main(argv: string[]): Promise<number> {
       for (let i = 0; i < 30 && quiet(["docker", "info"]).code !== 0; i++) Bun.sleepSync(1000);
     }
     if (quiet(["docker", "info"]).code !== 0) {
-      say("Docker is not running. Start OrbStack, then run greenfield again.");
+      say("Docker is not running. Start Docker (or OrbStack on macOS), then run greenfield again.");
       return 2;
     }
   }
@@ -181,30 +181,37 @@ export async function main(argv: string[]): Promise<number> {
   const entries = parseAllow(readFileSync(allowFile, "utf8"));
   const apt = aptPackages(entries);
   const on = dockerAllowed(entries);
+  const ids = hostIds(process.platform, process.getuid?.(), process.getgid?.());
   const tag = imageTag([
     ...templateFiles(),
     ...(apt.length > 0 ? [{ path: "@apt", content: apt.join(" ") }] : []),
     ...(on ? [{ path: "@docker", content: "1" }] : []),
+    ...(ids ? [{ path: "@uid", content: `${ids.uid}:${ids.gid}` }] : []),
   ]);
   if (quiet(["docker", "image", "inspect", tag]).code !== 0) {
     say("building the sandbox image (the first run takes a few minutes)...");
     if (loud(["docker", "build", "-q", "-f", join(TEMPLATE_DIR, "sandbox", "Dockerfile"), "-t", tag,
       ...(apt.length > 0 ? ["--build-arg", "GF_APT=" + apt.join(" ")] : []),
-      ...(on ? ["--build-arg", "GF_DOCKER=1"] : []), TEMPLATE_DIR]) !== 0) {
+      ...(on ? ["--build-arg", "GF_DOCKER=1"] : []),
+      ...(ids ? ["--build-arg", `GF_UID=${ids.uid}`, "--build-arg", `GF_GID=${ids.gid}`] : []),
+      TEMPLATE_DIR]) !== 0) {
       say(apt.length > 0 ? "the image build failed. Check the apt: entries in " + allowFile + "." : "the image build failed.");
       return 1;
     }
   }
 
-  if (quiet(["docker", "network", "inspect", NETWORK]).code !== 0)
-    quiet(["docker", "network", "create", "--internal", ...ISOLATED, NETWORK]);
+  if (quiet(["docker", "network", "inspect", NETWORK]).code !== 0 &&
+    quiet(["docker", "network", "create", "--internal", ...ISOLATED, NETWORK]).code !== 0) {
+    say("could not create the sandbox network (" + NETWORK + "). greenfield requires Docker Engine 28+.");
+    return 1;
+  }
 
   const want = `${tag} true ${configDir}`;
   const proxyState = () => quiet(["docker", "inspect", "-f", "{{.Config.Image}} {{.State.Running}} {{range .Mounts}}{{.Source}}{{end}}", PROXY]);
   const st = proxyState();
   if (!(st.code === 0 && st.out.trim() === want)) {
     quiet(["docker", "rm", "-f", PROXY]);
-    quiet(["docker", ...proxyArgv(tag, configDir)]);
+    quiet(["docker", ...proxyArgv(tag, configDir, process.platform === "linux")]);
     quiet(["docker", "network", "connect", "bridge", PROXY]);
     if (proxyState().out.trim() !== want) {
       say("could not start the network guard (gf-proxy).");
@@ -215,7 +222,7 @@ export async function main(argv: string[]): Promise<number> {
   const net = projectNetwork(root);
   if (quiet(["docker", "network", "inspect", net]).code !== 0 &&
     quiet(["docker", "network", "create", "--internal", ...ISOLATED, "--label", "greenfield=1", "--label", `greenfield.root=${root}`, net]).code !== 0) {
-    say("could not create this project's network (" + net + ").");
+    say("could not create this project's network (" + net + "). greenfield requires Docker Engine 28+.");
     return 1;
   }
   quiet(["docker", "network", "connect", net, PROXY]);
@@ -357,7 +364,7 @@ export async function main(argv: string[]): Promise<number> {
       mkdirSync(dir, { recursive: true });
       const bak = join(dir, createHash("sha256").update(git.commonDir).digest("hex").slice(0, 12) + "-config");
       writeFileSync(bak, cfgBefore);
-      say(`.git/config changed during this session. If you did not change it on the Mac, restore the copy from before: cp '${bak.replaceAll("'", "'\\''")}' '${cfgPath.replaceAll("'", "'\\''")}'`);
+      say(`.git/config changed during this session. If you did not change it on the host, restore the copy from before: cp '${bak.replaceAll("'", "'\\''")}' '${cfgPath.replaceAll("'", "'\\''")}'`);
     }
   }
 

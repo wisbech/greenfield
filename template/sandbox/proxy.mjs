@@ -18,8 +18,8 @@ export function isAllowed(host, port, list) {
   return list.some(e => (e.startsWith('.') ? h === e.slice(1) || h.endsWith(e) : h === e))
 }
 
-// "local:<port>" lines in the owner's allow file open that port here and forward it to the same port on the Mac,
-// so a model server such as Ollama can be used from a sandbox. Nothing else on the Mac is reachable.
+// "local:<port>" lines in the owner's allow file open that port here and forward it to the same port on the host,
+// so a model server such as Ollama can be used from a sandbox. Nothing else on the host is reachable.
 export function parseLocal(text) {
   const ports = parseAllow(text).map(l => /^local:(\d+)$/.exec(l)).filter(Boolean).map(m => Number(m[1]))
   return [...new Set(ports)].filter(p => p >= 1024 && p <= 65535 && p !== 8080)
@@ -51,7 +51,7 @@ function deny(client, target, host) {
   console.log(`DENIED ${target}`)
   client.end(
     'HTTP/1.1 403 Forbidden\r\ncontent-type: text/plain\r\nconnection: close\r\n\r\n' +
-      `greenfield: ${host} is not on the allow-list. On the Mac, outside the sandbox, run: greenfield allow ${host}\n`,
+      `greenfield: ${host} is not on the allow-list. On the host, outside the sandbox, run: greenfield allow ${host}\n`,
   )
 }
 

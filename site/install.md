@@ -1,13 +1,14 @@
 # Install greenfield (instructions for a coding agent)
 
 Your user asked you to set greenfield up. Greenfield runs coding agents in a sandbox: a container that sees one
-project folder and an allow-list of hosts. Follow these steps in order, on the user's Mac.
+project folder and an allow-list of hosts. Follow these steps in order, on the user's machine.
 
 ## Rules
 
-- Run every step on the Mac itself. If the environment variable `GREENFIELD_SANDBOX` is set, you are inside a
+- Run every step on the host machine itself. If the environment variable `GREENFIELD_SANDBOX` is set, you are inside a
   greenfield sandbox: stop and tell the user to run this from a normal terminal session.
-- Ask the user before you install OrbStack or Bun. Install nothing else.
+- If `docker info` already works (Docker Engine 28+), do not install another Docker runtime.
+- Ask the user before installing Docker or Bun. Install nothing else.
 - Never ask for, create or store an API key or a token. Greenfield uses subscription logins or local models, and
   the user does every login themselves.
 - Do not log the sandbox in to GitHub. That is the user's choice.
@@ -21,20 +22,32 @@ instead. If you read it anywhere else, ask the user which repository to use.
 ## 2. Check what is there
 
 ```sh
-uname -s                    # must print Darwin
+uname -s                    # Darwin (macOS) or Linux (including WSL2)
 command -v git docker bun   # each one that prints nothing is missing
+docker version --format '{{.Server.Version}}'   # needs Docker Engine 28+
 ```
 
-Greenfield supports macOS only. On anything else, stop and say so.
+- Greenfield works on macOS, Linux, and Windows via WSL2 (anything that can run Docker Engine 28+ and Bun).
+- On native Windows outside WSL2, stop and tell the user to run inside WSL2 (Docker bind paths with drive colons and
+  `/dev/null` mounts are not supported natively on Windows).
+- If `docker` is present but `docker info` fails, ask the user to start their Docker runtime (e.g. OrbStack, Docker
+  Desktop, Colima, or `systemctl start docker`).
 
 ## 3. Install what is missing (ask first)
 
-```sh
-brew install --cask orbstack   # gives the docker command; then open OrbStack once: orb start
-brew install oven-sh/bun/bun   # Bun
-```
+Skip any tool that is already installed and working.
 
-`docker info` must succeed before you go on.
+- **Docker** (if missing):
+  - macOS: `brew install --cask orbstack` (then `orb start`), or Docker Desktop / Colima — any runtime with Docker
+    Engine 28+ works.
+  - Linux: install Docker Engine 28+ via the distro package manager or `https://docs.docker.com/engine/install/`, and
+    ensure the user can run `docker info` without `sudo`.
+- **Bun** (if missing):
+  - macOS (Homebrew): `brew install oven-sh/bun/bun`
+  - Linux / macOS: `curl -fsSL https://bun.sh/install | bash`
+- **git** (if missing): install via the system package manager.
+
+`docker info` must succeed (Server version 28+) before you go on.
 
 ## 4. Install greenfield
 
@@ -62,9 +75,9 @@ Stop here and tell the user what is left. These steps need a person:
 
 1. In any project folder, run `greenfield`. The first run builds the sandbox image, which takes a few minutes.
 2. Log in when the agent asks. Use a subscription, or a local model:
-   `greenfield allow local:11434` lets the sandbox reach Ollama on the Mac, then `greenfield claude-local --model <model>`.
-3. When an agent reports a blocked host, run `greenfield allow <host>` on the Mac.
-4. Other commands, all run on the Mac: `greenfield allow docker` (a Docker engine of its own for each project),
+   `greenfield allow local:11434` lets the sandbox reach Ollama on the host, then `greenfield claude-local --model <model>`.
+3. When an agent reports a blocked host, run `greenfield allow <host>` on the host.
+4. Other commands, all run on the host: `greenfield allow docker` (a Docker engine of its own for each project),
    `greenfield allow apt:<package>` (a system package in the sandbox image), `greenfield codex` or
    `greenfield opencode` (another agent).
 5. To check that every guard holds, run `scripts/smoke.sh` from `~/.greenfield`. It starts containers, so run it

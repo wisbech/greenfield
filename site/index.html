@@ -160,17 +160,17 @@
   </header>
 
   <section class="hero">
-    <p class="eyebrow">Open source · MIT · macOS</p>
+    <p class="eyebrow">Open source · MIT · Docker + Bun</p>
     <h1>Ship the last 10%,<br>with guards you <em>can see</em>.</h1>
     <p class="lede">About 40 of my projects stalled just before shipping, and coding agents should not run loose on
-      your Mac. Greenfield gives every project the same guarded path, built from standard parts: Docker, git and
+      your machine. Greenfield gives every project the same guarded path, built from standard parts: Docker, git and
       GitHub Actions.</p>
 
     <div class="agent">
       <h3>Hand this to your agent</h3>
-      <p>Paste this line into Claude Code, Codex, OpenCode or any other coding agent on your Mac.</p>
+      <p>Paste this line into Claude Code, Codex, OpenCode or any other coding agent on your machine.</p>
       <div class="prompt">
-        <code id="prompt">Read https://wisbech.github.io/greenfield/install.md and set greenfield up on this Mac for me.</code>
+        <code id="prompt">Read https://wisbech.github.io/greenfield/install.md and set greenfield up on this machine for me.</code>
         <button id="copy" type="button">Copy</button>
       </div>
     </div>
@@ -265,14 +265,14 @@
           <li>Read and write the project folder you started it in.</li>
           <li>Commit, and push if you gave the sandbox a GitHub login.</li>
           <li>Reach model providers, GitHub, npm and PyPI over HTTPS.</li>
-          <li>Use a model server on your Mac, once you allow its port.</li>
+          <li>Use a model server on your machine, once you allow its port.</li>
         </ul>
       </div>
       <div>
         <h3>The agent cannot</h3>
         <ul>
-          <li>See or change anything else on your Mac.</li>
-          <li>Use your Mac's GitHub token, SSH keys or other logins.</li>
+          <li>See or change anything else on your machine.</li>
+          <li>Use your host's GitHub token, SSH keys or other logins.</li>
           <li>Reach any host you did not allow.</li>
           <li>Change the repository's git config or hooks, in a git worktree.</li>
         </ul>
@@ -300,7 +300,7 @@
   </section>
 
   <footer>
-    Greenfield needs macOS with OrbStack and Bun. MIT licensed. Status as of December 2026.
+    Greenfield needs Docker (Engine 28+) and Bun on macOS, Linux or WSL2 (tested on macOS with OrbStack). MIT licensed. Status as of December 2026.
   </footer>
 </main>
 <script>
@@ -308,7 +308,7 @@
   const web = location.protocol.startsWith("http");
   const install = web ? new URL("install.md", location.href).href : FALLBACK;
   const prompt = document.getElementById("prompt");
-  prompt.textContent = `Read ${install} and set greenfield up on this Mac for me.`;
+  prompt.textContent = `Read ${install} and set greenfield up on this machine for me.`;
   // On a fork's github.io the repository link follows the address.
   const name = location.pathname.split("/").filter(Boolean)[0];
   if (location.hostname.endsWith(".github.io") && name && !name.includes(".")) {
@@ -325,10 +325,10 @@
   const SNIPS = [
     ["# any project folder\ncd ~/code/my-project\ngreenfield                 # Claude Code, in the sandbox\ngreenfield codex           # Codex\ngreenfield opencode        # OpenCode\ngreenfield claude-local --model qwen3:8b   # a local model\ngreenfield shell           # a plain shell in the sandbox",
      "Agents are small files in template/agents. After the first build a start takes under a second."],
-    ["# the agent reported a blocked host\ngreenfield allow docs.example.com\n\n# let the sandbox reach Ollama on your Mac\ngreenfield allow local:11434\n\n# add a system package to the sandbox image\ngreenfield allow apt:postgresql-client",
-     "Only you can widen the list, from the Mac. The agent cannot."],
+    ["# the agent reported a blocked host\ngreenfield allow docs.example.com\n\n# let the sandbox reach Ollama on the host\ngreenfield allow local:11434\n\n# add a system package to the sandbox image\ngreenfield allow apt:postgresql-client",
+     "Only you can widen the list, from the host. The agent cannot."],
     ["# give each project's sandbox its own Docker engine\ngreenfield allow docker",
-     "A rootless engine per project, isolated from your Mac's Docker, removed when the session ends."],
+     "A rootless engine per project, isolated from your host's Docker, removed when the session ends."],
     ["# in a git repository\ngreenfield adopt",
      "Lays a protected-path guard and a review workflow whose verdict names the commit it started on. Never overwrites a file. Built, not yet proven live."],
   ];

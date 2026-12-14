@@ -17,7 +17,17 @@ RUN mkdir -p -m 755 /etc/apt/keyrings \
 RUN npm install -g bun@${BUN_VERSION} && npm cache clean --force
 COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /uvx /usr/local/bin/
 
-RUN useradd -m -u 10001 -s /bin/bash agent
+ARG GF_UID=10001
+ARG GF_GID=10001
+RUN set -eu; \
+    existing_user="$(getent passwd "$GF_UID" | cut -d: -f1 || true)"; \
+    [ -z "$existing_user" ] || userdel -r "$existing_user" 2>/dev/null || userdel "$existing_user"; \
+    existing_group="$(getent group "$GF_GID" | cut -d: -f1 || true)"; \
+    if [ -n "$existing_group" ]; then \
+      useradd -m -u "$GF_UID" -g "$GF_GID" -s /bin/bash agent; \
+    else \
+      groupadd -g "$GF_GID" agent && useradd -m -u "$GF_UID" -g "$GF_GID" -s /bin/bash agent; \
+    fi
 COPY sandbox/allow.base /etc/greenfield/allow.base
 COPY agents /etc/greenfield/agents
 # One file per agent: install it, and add its hosts to the allow-list.

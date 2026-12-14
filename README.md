@@ -18,7 +18,7 @@ Anything after the agent name is passed to the agent, for example `greenfield cl
 
 ## Install
 
-Needs macOS with [OrbStack](https://orbstack.dev) and [Bun](https://bun.sh).
+Needs Docker (Engine 28+: [OrbStack](https://orbstack.dev), Docker Desktop, Colima, or Linux Docker Engine) and [Bun](https://bun.sh). Works on macOS, Linux, and Windows via WSL2 (tested on macOS with OrbStack).
 
 ```sh
 git clone https://github.com/wisbech/greenfield ~/.greenfield
@@ -26,7 +26,7 @@ cd ~/.greenfield && bun link
 ```
 
 Install from a clone that you never open inside a sandbox, such as `~/.greenfield`. An agent working on greenfield
-itself must not be able to change the copy your Mac runs.
+itself must not be able to change the copy your machine runs.
 
 The first `greenfield` builds the sandbox image, which takes a few minutes. After that a start takes under a second.
 

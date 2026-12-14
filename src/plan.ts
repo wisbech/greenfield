@@ -132,10 +132,18 @@ export function runArgv(o: RunOptions): string[] {
   return [...a, o.image, o.agent, ...o.agentArgs];
 }
 
-export function proxyArgv(image: string, configDir: string): string[] {
+export function hostIds(platform: string, uid?: number, gid?: number): { uid: number; gid: number } | null {
+  if (platform !== "linux") return null;
+  if (!Number.isInteger(uid) || !Number.isInteger(gid) || (uid as number) <= 0 || (gid as number) <= 0) return null;
+  return { uid: uid as number, gid: gid as number };
+}
+
+export function proxyArgv(image: string, configDir: string, addHostGateway = false): string[] {
   return ["run", "-d", "--name", PROXY, "--restart", "unless-stopped", "--network", NETWORK,
     "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--label", "greenfield=1",
-    "-v", `${configDir}:/etc/greenfield-host:ro`, "--entrypoint", "node", image, "/opt/greenfield/proxy.mjs"];
+    "-v", `${configDir}:/etc/greenfield-host:ro`,
+    ...(addHostGateway ? ["--add-host", "host.docker.internal:host-gateway"] : []),
+    "--entrypoint", "node", image, "/opt/greenfield/proxy.mjs"];
 }
 
 export function imageTag(files: { path: string; content: string }[]): string {
